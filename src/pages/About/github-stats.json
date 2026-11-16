@@ -1,28 +1,28 @@
 {
   "joined": "2016-08-13",
-  "repos": 75,
-  "commits": 4308,
-  "mergedPRs": 65,
+  "repos": 80,
+  "commits": 4585,
+  "mergedPRs": 71,
   "languages": [
     {
       "name": "TypeScript",
       "repos": 20
     },
     {
+      "name": "Rust",
+      "repos": 14
+    },
+    {
       "name": "JavaScript",
       "repos": 12
     },
     {
-      "name": "Rust",
-      "repos": 12
+      "name": "Python",
+      "repos": 6
     },
     {
       "name": "Vue",
       "repos": 6
-    },
-    {
-      "name": "Python",
-      "repos": 4
     },
     {
       "name": "Go",
@@ -33,6 +33,6 @@
       "repos": 7
     }
   ],
-  "linesWritten": null,
-  "fetchedAt": "2026-10-14"
+  "linesWritten": 1118490,
+  "fetchedAt": "2026-11-16"
 }
