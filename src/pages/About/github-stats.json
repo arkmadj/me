@@ -1,12 +1,12 @@
 {
   "joined": "2016-08-13",
-  "repos": 82,
-  "commits": 4632,
+  "repos": 83,
+  "commits": 4637,
   "mergedPRs": 71,
   "languages": [
     {
       "name": "TypeScript",
-      "repos": 20
+      "repos": 21
     },
     {
       "name": "Rust",
@@ -33,6 +33,6 @@
       "repos": 7
     }
   ],
-  "linesWritten": 1121323,
-  "fetchedAt": "2026-11-23"
+  "linesWritten": 1176262,
+  "fetchedAt": "2026-11-30"
 }
