@@ -22,6 +22,8 @@ A Matrix-themed interactive portfolio website featuring a breakout-style game, b
 - **Styling**: Tailwind CSS 4
 - **Animations**: Anime.js 4
 - **Routing**: React Router 7
+- **Backend**: Cloudflare Worker + SQLite-backed Durable Object (leaderboard)
+- **Testing**: Vitest with the Cloudflare Workers pool
 - **Deployment**: Cloudflare (via Wrangler)
 - **Icons**: Radix UI Icons
 
@@ -36,7 +38,10 @@ A Matrix-themed interactive portfolio website featuring a breakout-style game, b
 
 ```bash
 npm install
+cp .dev.vars.example .dev.vars
 ```
+
+`.dev.vars` holds `SESSION_SECRET`, which the Worker uses to sign game-session tokens. Any long random string works locally. Without it the leaderboard API answers `503`.
 
 ### Development
 
@@ -48,17 +53,29 @@ Visit `http://localhost:5173` to view the application. The dev server is exposed
 
 ### Scripts
 
-| Command           | Description                                          |
-| ----------------- | ---------------------------------------------------- |
-| `npm run dev`     | Start the Vite dev server                            |
-| `npm run build`   | Type-check and build for production                  |
-| `npm run lint`    | Run ESLint                                           |
-| `npm run preview` | Build, then serve the production build with Wrangler |
-| `npm run deploy`  | Build, then deploy to Cloudflare                     |
+| Command              | Description                                          |
+| -------------------- | ---------------------------------------------------- |
+| `npm run dev`        | Start the Vite dev server                            |
+| `npm run build`      | Type-check and build for production                  |
+| `npm run lint`       | Run ESLint                                           |
+| `npm run typecheck`  | Type-check all projects (`tsc -b`)                   |
+| `npm test`           | Run the Vitest suite once                            |
+| `npm run test:watch` | Run Vitest in watch mode                             |
+| `npm run preview`    | Build, then serve the production build with Wrangler |
+| `npm run deploy`     | Build, then deploy to Cloudflare                     |
+| `npm run cf-typegen` | Regenerate Worker types from `wrangler.jsonc`        |
+
+### Testing & Git Hooks
+
+Tests run with Vitest. Worker tests (`worker/*.test.ts`) run inside the Workers runtime via `@cloudflare/vitest-plugin`, with a test `SESSION_SECRET` set in the Vitest config.
+
+Husky runs `lint-staged` on commit: ESLint on the staged files, then the project-wide typecheck and tests whenever a JS/TS file is staged.
 
 ### Updating GitHub Stats
 
-The About page reads a snapshot from `src/pages/About/github-stats.json`. To refresh it:
+The About page reads a snapshot from `src/pages/About/github-stats.json`. [`.github/workflows/github-stats.yml`](.github/workflows/github-stats.yml) refreshes it every Monday at 06:00 UTC, or on demand from the Actions tab. It commits only when the numbers change (ignoring `fetchedAt`) and then dispatches CI so the new stats get deployed.
+
+To refresh it by hand:
 
 ```bash
 node scripts/github-stats.mjs
@@ -78,6 +95,17 @@ Deploying to Cloudflare on `main` is opt-in. To enable it, in the repo's GitHub 
 
 `SESSION_SECRET` is a Worker secret, not a CI secret. Set it once with `npx wrangler secret put SESSION_SECRET`.
 
+## Leaderboard API
+
+The Worker in [`worker/index.ts`](worker/index.ts) serves `/api/sessions` (issues tokens) and `/api/scores` (reads and submits scores). A single `Leaderboard` Durable Object stores the board in SQLite.
+
+- When the ball first goes into play, the client fetches a signed session token from `/api/sessions` (HMAC-SHA256 over the issue time and a nonce)
+- On submit, the Worker checks the token and makes sure the claimed play time fits in the time since the token was issued. Each token can be used only once
+- Submissions are validated with the same rules on client and server ([`shared/leaderboard.ts`](shared/leaderboard.ts)): name length and characters, a profanity filter, a maximum score, and a minimum time per point
+- Each client can submit once every 10 seconds
+
+> `MAX_SCORE` in `shared/leaderboard.ts` is based on the letters in the welcome text. Update it if you change `WELCOME_TEXT` in `src/pages/Home/constants.ts`.
+
 ## Project Structure
 
 ```
@@ -87,11 +115,14 @@ src/
 │   ├── layout/     # Page layout
 │   └── ui/         # Small UI primitives (Button, Kbd, DecryptText, RotatingText, ...)
 ├── context/        # Game state (score, best score, lives, timer, sound)
-├── hooks/          # Shared hooks (page meta, reveal, rotating text, sound)
-├── pages/          # Home (game), About, Projects, NotFound
+├── data/           # Profile info shared by Home and About
+├── hooks/          # Shared hooks (page meta, reveal, rotating text, sound, focus trap)
+├── pages/          # Home (game), About, Projects, NotFound, route error page
 ├── routes/         # Router configuration and route paths
-├── lib/            # Utility functions
+├── lib/            # Utilities and the leaderboard client
 └── seo.ts          # Site and per-page SEO metadata
+worker/             # Cloudflare Worker: /api/scores, Leaderboard Durable Object, session tokens
+shared/             # Leaderboard types and validation used by both client and Worker
 scripts/            # Maintenance scripts (GitHub stats snapshot)
 seo-plugin.ts       # Vite plugin that injects SEO tags and emits sitemap/robots
 ```
@@ -113,7 +144,7 @@ seo-plugin.ts       # Vite plugin that injects SEO tags and emits sitemap/robots
 | Ball hits a character                   | +10    |
 | Catch a falling character on the paddle | +5     |
 
-Your best score is kept between visits.
+Your best score is kept between visits, and you can post a score to the global top-10 leaderboard.
 
 **HUD & Menus**:
 
